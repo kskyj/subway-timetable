@@ -20,8 +20,8 @@
   "hash": "3fed7d74a7b8d48eb59b62dc097c4276065b0a692b68c438fd45631c2f54ebee"
  },
  "B부산김해": {
-  "fails": 1,
-  "hash": "2532d9c242fe031a735aebc7482bbab040afce38b490561961a6226799c94f1c"
+  "fails": 0,
+  "hash": "0a6c370143e4eb4881bf7018bcbb7d84281a8bdc0ef9e1100a1db49a5d903f8e"
  },
  "D1": {
   "fails": 0,
@@ -94,7 +94,7 @@
   "hash": "629ca0f73f6073e2f178b334aa9af2748839cb102e3fcba08909083661ea9d43"
  },
  "S신림선": {
-  "fails": 1,
+  "fails": 0,
   "hash": "fc4408b80c72516b06b16ba96c1abae4598844baa3b9e3f4f12647e3fef85320"
  },
  "S신분당선": {

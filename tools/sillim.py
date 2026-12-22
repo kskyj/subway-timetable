@@ -8,7 +8,9 @@ extra departures from their first station.
 
 import itertools
 import re
+import ssl
 import time
+import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
@@ -19,6 +21,9 @@ from station_boards import NETWORK, convert, estimate_terminals, normalize
 ROOT = Path(__file__).resolve().parent.parent
 URL = "https://www.sillimlrt.com/kr/html/sub01/010102{:02d}.html"
 ROUTE = "SM-SILLIM-main"
+# The server leaves out its intermediate certificate, so the Let's Encrypt ones that can
+# issue it are kept here. Each still has to lead to a root the system trusts.
+CHAIN = Path(__file__).resolve().parent / "sillim_chain.pem"
 TABS = (("tab1", 1), ("tab2", 6))  # weekday; Saturday and holiday share one table
 DIRECTIONS = ("관악산방면", "샛강방면")
 
@@ -94,21 +99,25 @@ def parse_page(path: Path, station: str) -> Board:
     return board
 
 
-def fetch(folder: Path):
-    import urllib.request
+def download(number: int, timeout: float = 30) -> bytes:
+    context = ssl.create_default_context()
+    context.load_verify_locations(CHAIN)
+    # Python 3.13 turns this on, which would end the check at a certificate in CHAIN.
+    context.verify_flags &= ~ssl.VERIFY_X509_PARTIAL_CHAIN
+    request = urllib.request.Request(
+        URL.format(number), headers={"User-Agent": "Mozilla/5.0"}
+    )
+    with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
+        return response.read()
 
-    # The site sends an incomplete certificate chain that certifi (requests) rejects.
-    # The system trust store used by urllib completes it, so verification stays on.
+
+def fetch(folder: Path):
     folder.mkdir(parents=True, exist_ok=True)
     for i, station in enumerate(stations(), 1):
         page = folder / f"{i:02d}.html"
         if page.exists():
             raise FileExistsError(page)
-        request = urllib.request.Request(
-            URL.format(i), headers={"User-Agent": "Mozilla/5.0"}
-        )
-        with urllib.request.urlopen(request, timeout=20) as response:
-            page.write_bytes(response.read())
+        page.write_bytes(download(i))
         parse_page(page, station)
         time.sleep(1.0)
 

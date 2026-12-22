@@ -37,7 +37,6 @@ import tempfile
 import time
 import traceback
 import urllib.error
-import urllib.request
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -103,10 +102,15 @@ class Held(Exception):
 class Watch:
     name: str  # state key
     keys: tuple[str, ...]  # timetable files this page stands for
-    kind: str  # allnosun | arex | sillim | bglrt | metro9 | seoulmetro | kric
+    kind: str  # watched page: allnosun | arex | sillim | metro9 | seoulmetro | kric
     page: str  # allnosun "line/station id", else the code of a station or file
     auto: bool  # refresh automatically on a change
     label: str
+    collect: str = ""  # source of the data when it is not the watched page: bglrt
+
+    @property
+    def source(self) -> str:
+        return self.collect or self.kind
 
 
 def allnosun(key: str, page: str, label: str, auto: bool) -> Watch:
@@ -145,9 +149,6 @@ WATCHES: tuple[Watch, ...] = (
     # Operator station tables.
     Watch("S공항철도", ("S공항철도",), "arex", "070", True, "공항철도 검암(운영사)"),
     Watch("S신림선", ("S신림선",), "sillim", "4", True, "신림선 보라매(운영사)"),
-    Watch(
-        "B부산김해", ("B부산김해",), "bglrt", "911", True, "부산김해경전철 지내(운영사)"
-    ),
     # Dataset page of the operator's file, with its effective date.
     Watch(
         "SEOUL",
@@ -159,6 +160,17 @@ WATCHES: tuple[Watch, ...] = (
     ),
     # Weekday and holiday pages of one station, with their effective date.
     Watch("S9", ("S9",), "metro9", "4115", True, "9호선 여의도 평일·휴일(운영사)"),
+    # The operator site refuses GitHub's servers (403). The board signals a change and
+    # --refresh collects the operator tables from a computer that can open the site.
+    Watch(
+        "B부산김해",
+        ("B부산김해",),
+        "allnosun",
+        "bgl/MTRBGB10111",
+        False,
+        "부산김해경전철 지내",
+        "bglrt",
+    ),
     # Operator PDF in a notice attachment, not collected automatically.
     allnosun("S신분당선", "shinbundang/MTRDXD14312", "신분당선 정자", False),
     # KRIC file downloaded by hand; the boards only signal a possible change.
@@ -183,8 +195,6 @@ def page_url(w: Watch) -> str:
         return arex.URL.format(w.page)
     if w.kind == "sillim":
         return sillim.URL.format(int(w.page))
-    if w.kind == "bglrt":
-        return bglrt.URL.format(w.page)
     if w.kind == "metro9":
         return metro9.URL
     if w.kind == "seoulmetro":
@@ -220,10 +230,7 @@ def download(w: Watch) -> bytes:
     url = page_url(w)
     try:
         if w.kind == "sillim":
-            # Same as sillim.fetch: the system trust store completes the site's chain.
-            request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(request, timeout=30) as response:
-                return response.read()
+            return sillim.download(int(w.page))
         if w.kind == "metro9":
             return download_metro9(int(w.page))
         plain = w.kind in ("allnosun", "kric")
@@ -281,14 +288,6 @@ def content(w: Watch, body: bytes) -> str:
                 path = Path(folder) / f"{w.page}.html"
                 path.write_bytes(body)
                 board = module.parse_page(path, station_name(w))
-            return dumps(sorted([list(k), v] for k, v in board.items()))
-        if w.kind == "bglrt":
-            names = bglrt.stations()
-            station = names[int(w.page) - bglrt.FIRST_CODE]
-            with tempfile.TemporaryDirectory() as folder:
-                path = Path(folder) / f"s{w.page}.html"
-                path.write_bytes(body)
-                board = bglrt.parse_page(path, station, names)
             return dumps(sorted([list(k), v] for k, v in board.items()))
         if w.kind == "metro9":
             return metro9_content(body.decode("utf-8"), w.page)
@@ -384,9 +383,9 @@ COLLECT: dict[str, Callable[[Watch, Path], None]] = {
 
 def dated(w: Watch, folder: Path) -> str | None:
     """Effective date of the collected table, or None when the source gives none."""
-    if w.kind == "metro9":
+    if w.source == "metro9":
         return metro9.edition(folder)
-    if w.kind == "seoulmetro":
+    if w.source == "seoulmetro":
         return (folder / "effective.txt").read_text(encoding="utf-8")
     return None
 
@@ -397,19 +396,19 @@ def convert(w: Watch, folder: Path, out: Path) -> dict[str, Patterns]:
     Returns the express blocks that come from the source itself.
     """
     blocks: dict[str, Patterns] = {}
-    if w.kind == "allnosun":
+    if w.source == "allnosun":
         station_boards.convert(folder, w.page.split("/")[0], True, assets=out)
-    elif w.kind == "arex":
+    elif w.source == "arex":
         station_boards.convert(folder, "arex", True, arex.source, assets=out)
         station_boards.estimate_terminals(w.name, arex.TERMINAL_SEC, assets=out)
-    elif w.kind == "sillim":
+    elif w.source == "sillim":
         station_boards.convert(folder, "sillim", True, sillim.source, assets=out)
         station_boards.estimate_terminals(w.name, sillim.TERMINAL_SEC, assets=out)
-    elif w.kind == "bglrt":
+    elif w.source == "bglrt":
         station_boards.convert(folder, "bglrt", True, bglrt.source, assets=out)
-    elif w.kind == "metro9":
+    elif w.source == "metro9":
         station_boards.convert(folder, "metro9", True, metro9.source, assets=out)
-    elif w.kind == "seoulmetro":
+    elif w.source == "seoulmetro":
         for key in w.keys:
             trains = seoulmetro.read(folder / "seoulmetro.csv", key)
             seoulmetro.write(key, seoulmetro.table(trains), out / "trains")
@@ -497,7 +496,7 @@ def refresh(
         folder, out = Path(tmp) / "source", Path(tmp) / "out"
         (out / "trains").mkdir(parents=True)
         try:
-            COLLECT[w.kind](w, folder)
+            COLLECT[w.source](w, folder)
         except Exception as error:
             raise classify(error) from error
         effective = dated(w, folder)
@@ -736,7 +735,7 @@ def main() -> int:
         parser.error("--refresh needs the names of the lines")
     for name in args.names if args.refresh else ():
         w = next((w for w in WATCHES if w.name == name), None)
-        if w is None or w.kind not in COLLECT:
+        if w is None or w.source not in COLLECT:
             parser.error(f"{name}: no collector")
     today = datetime.datetime.now(pack.KST).date()
     return run(args.names, args.refresh, args.report_dir, today)

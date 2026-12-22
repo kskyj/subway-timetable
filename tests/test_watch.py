@@ -752,7 +752,6 @@ class LocalSources(unittest.TestCase):
                 path = {
                     "arex": self.saved / "arex22" / f"{w.page}.html",
                     "sillim": self.saved / "sillim22" / f"{int(w.page):02d}.html",
-                    "bglrt": self.saved / "bglrt22" / f"s{w.page}.html",
                     "seoulmetro": self.saved / "seoulmetro.html",
                     "kric": self.saved / "kric900.htm",
                 }[w.kind]
