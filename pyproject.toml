@@ -1,0 +1,10 @@
+[tool.ruff]
+target-version = "py312"
+src = ["tools", "tests"]
+
+[tool.pyright]
+include = ["tools", "tests"]
+extraPaths = ["tools"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"

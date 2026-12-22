@@ -1,0 +1,128 @@
+{
+ "B1": {
+  "fails": 0,
+  "hash": "5c9a28bafb6187947884f88330bad605f92615eb387cdec6e6b69f35e9099e76"
+ },
+ "B2": {
+  "fails": 0,
+  "hash": "d40aec46c7300117b755dd5fe0e19aa41492c286a452022b3ef79269922dea33"
+ },
+ "B3": {
+  "fails": 0,
+  "hash": "539f51495638ce88c2b222e116d20b65c89ee336afa910f2b580e56bb22e53c3"
+ },
+ "B4": {
+  "fails": 0,
+  "hash": "f66b24e7dbe12caed3bde618e6c26f1af2a29ee21673ca98fab2815a41aded84"
+ },
+ "B동해선": {
+  "fails": 0,
+  "hash": "3fed7d74a7b8d48eb59b62dc097c4276065b0a692b68c438fd45631c2f54ebee"
+ },
+ "B부산김해": {
+  "fails": 0,
+  "hash": "2532d9c242fe031a735aebc7482bbab040afce38b490561961a6226799c94f1c"
+ },
+ "D1": {
+  "fails": 0,
+  "hash": "e76aaa99122f55d7fca7d59bef4ae38a4786ba828d01cb97fc876892833ac208"
+ },
+ "D2": {
+  "fails": 0,
+  "hash": "f9e9a2a02c16130131efb9bcf28fdfe45dd1dcbfb5a053a9049b8180d2851334"
+ },
+ "D3": {
+  "fails": 0,
+  "hash": "485cc93ec00d63c335aac4b9131e1f7fe49f031cb7d9a283e5291e60cbcd989d"
+ },
+ "D대경선": {
+  "fails": 0,
+  "hash": "16341e89babe1fa899055e82ce4cf8b4c7475679513142918c39ee67c044be2b"
+ },
+ "G1": {
+  "fails": 0,
+  "hash": "9704a1a122c331f9cb2edfd467c41d57d51ac29e8a76df0462b321d83530e42b"
+ },
+ "J1": {
+  "fails": 0,
+  "hash": "626631c3276dcbf380163e91563f2237f8b9a35bbac0fe6056ba60bdaa646bfa"
+ },
+ "KRIC": {
+  "fails": 0,
+  "hash": "b3ee7bc2bf9a5e2331c729702fe05707098cd746d7344692c44655e8d1911714"
+ },
+ "S9": {
+  "effective": "20261115",
+  "fails": 0,
+  "hash": "0db5781abfc6c0f28bdf1b5d2de6777b206e72cf6c657c304107a7045cd36137"
+ },
+ "SEOUL": {
+  "effective": "20260901",
+  "fails": 0,
+  "hash": "6adc507837d325bc5a8d686da64c0a68e8056791918cdd1728efc574c4aa38ba"
+ },
+ "SGTX-A": {
+  "fails": 0,
+  "hash": "a87b474a600e468b27b8c9f0d80f85f468f777819f9524aba3a861a84600d6c3"
+ },
+ "S경강선": {
+  "fails": 0,
+  "hash": "e8bfda167c3edcc44beab1c4074e1a18e9b8400ff503f2811a2fe1e1a0cd34c8"
+ },
+ "S경의중앙선": {
+  "fails": 0,
+  "hash": "079ff372bf7d1de1d346fa67a762a6c7375c875162ace0b28434f79a151edc4b"
+ },
+ "S경춘선": {
+  "fails": 0,
+  "hash": "2b986ff5d5e95c16f584f1eb44efb9868c0b1da6445ca166688f43df3cb9850a"
+ },
+ "S공항철도": {
+  "fails": 0,
+  "hash": "aab5d0f675e2ee83f68ffc63d384806efa52e3fb1608844acae0816615be9cb7"
+ },
+ "S김포": {
+  "fails": 0,
+  "hash": "003adb62df072b1f975eee43cb97345e4286ac3524a09685343ad12f01c46368"
+ },
+ "S서해선": {
+  "fails": 0,
+  "hash": "20d904b4c3763894c7f73f37b11471021eaded1eeebfc956c751f2b9fb643f50"
+ },
+ "S수인분당선": {
+  "fails": 0,
+  "hash": "629ca0f73f6073e2f178b334aa9af2748839cb102e3fcba08909083661ea9d43"
+ },
+ "S신림선": {
+  "fails": 0,
+  "hash": "fc4408b80c72516b06b16ba96c1abae4598844baa3b9e3f4f12647e3fef85320"
+ },
+ "S신분당선": {
+  "fails": 0,
+  "hash": "15a6177d574c94a0f7b4a03e2c5df6f4ba4bfb4068e7da0b20bc5f826fabd70f"
+ },
+ "S용인": {
+  "fails": 0,
+  "hash": "e06d6b065c56eba91eb489d592d31b7dabc995348784446648099d5c1b209f38"
+ },
+ "S우이신설선": {
+  "fails": 0,
+  "hash": "efec0dc2e169cb8fd6428059332dd494ad8a294cce540f8f57d99f75a357bc41"
+ },
+ "S의정부": {
+  "fails": 0,
+  "hash": "fcf2b36228e33054d8a0288c28c700961d1bd9c8db429aa838499466d472aa95"
+ },
+ "S인천1": {
+  "fails": 0,
+  "hash": "f6ee2d48af28e65ad330ab8d051db96172afc393c22fa9dd2715f5c4ada35c68"
+ },
+ "S인천2": {
+  "fails": 0,
+  "hash": "4f46dce99a0d5f288916f34ca80c52792c105960ca82a7180e2eeada18d3fb76"
+ },
+ "S자기부상": {
+  "fails": 0,
+  "hash": "d8c854184b156cf84924704739c416673849f555a893c2e0882c7684aecddec3"
+ }
+}
