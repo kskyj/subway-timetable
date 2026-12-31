@@ -22,6 +22,7 @@ import argparse
 import csv
 import datetime as dt
 import gzip
+import itertools
 import re
 from collections import Counter, defaultdict, deque
 from collections.abc import Iterator, Sequence
@@ -246,7 +247,7 @@ def minutes(v: Any) -> int | None:
     if isinstance(v, dt.timedelta):
         return int(v.total_seconds()) // 60
     if isinstance(v, (int, float)):  # Excel day fraction
-        return int(round(float(v) * 86400)) // 60
+        return round(float(v) * 86400) // 60
     m = TIME.search(str(v))
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
 
@@ -337,7 +338,7 @@ def valid(s: Seg) -> bool:
             return False
         if dep is not None:
             prev = dep
-    return all(0 <= b - a <= MAX_HOP for a, b in zip(t, t[1:]))
+    return all(0 <= b - a <= MAX_HOP for a, b in itertools.pairwise(t))
 
 
 def build(

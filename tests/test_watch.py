@@ -10,6 +10,7 @@ import datetime
 import gzip
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -20,15 +21,27 @@ from unittest import mock
 import requests
 
 import express
+import korail
 import metro9
 import pack
 import seoulmetro
 import watch
+import yangsan
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 MAGLEV = FIXTURES / "incheonmaglev"
 TODAY = datetime.date(2026, 12, 23)
+EDITION = 2026122204  # older than TODAY, whatever edition the repository has now
+
+
+def copy_pack(root: Path):
+    """Copy the published files, with the manifest dated EDITION."""
+    shutil.copytree(REPO / "trains", root / "trains")
+    shutil.copyfile(REPO / "express.gz", root / "express.gz")
+    text = (REPO / "manifest.tsv").read_text(encoding="utf8")
+    text = re.sub(r"(?m)^version\t\d+$", f"version\t{EDITION}", text)
+    (root / "manifest.tsv").write_text(text, encoding="utf8", newline="\n")
 
 
 def board_html(groups: list) -> bytes:
@@ -60,9 +73,7 @@ class Case(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.root = self.tmp / "repo"
         self.root.mkdir()
-        shutil.copytree(REPO / "trains", self.root / "trains")
-        for name in ("express.gz", "manifest.tsv"):
-            shutil.copyfile(REPO / name, self.root / name)
+        copy_pack(self.root)
         self.state = self.root / "state" / "watch.json"
         self.reports = self.tmp / "report"
         self.source = self.tmp / "source"
@@ -581,19 +592,20 @@ class SeoulTest(Case):
         self.assertEqual(self.run_watch("SEOUL"), 0)
         self.assertEqual((self.collected, self.changed()), (0, set()))
 
-    def test_file_older_than_the_line_4_notice(self):
+    def test_file_older_than_the_notices(self):
         self.date = "20261130"
         self.pages["SEOUL"] = dataset_page(self.date, "0b-2")
         self.assertEqual(self.run_watch("SEOUL"), 0)
-        lines = {f"S{n}.tsv.gz" for n in (1, 2, 3, 5, 6, 7, 8)}
+        lines = {f"S{n}.tsv.gz" for n in (1, 2, 3, 6, 7, 8)}
         self.assertEqual(self.changed(), lines | {"manifest.tsv"})
         self.assertEqual(self.st("SEOUL")["effective"], self.date)
 
-    def test_later_file_replaces_line_4(self):
+    def test_file_between_the_notices_replaces_line_4_only(self):
         self.date = "20261215"
         self.pages["SEOUL"] = dataset_page(self.date, "0b-2")
         self.assertEqual(self.run_watch("SEOUL"), 0)
         self.assertIn("S4.tsv.gz", self.changed())
+        self.assertNotIn("S5.tsv.gz", self.changed())
 
     def test_future_file_waits(self):
         self.date = "20270101"
@@ -602,7 +614,7 @@ class SeoulTest(Case):
         self.assertEqual((self.collected, self.changed()), (0, set()))
         day = datetime.date(2027, 1, 1)
         self.assertEqual(self.run_watch("SEOUL", today=day), 0)
-        self.assertIn("S1.tsv.gz", self.changed())
+        self.assertLessEqual({"S1.tsv.gz", "S5.tsv.gz"}, self.changed())
 
     def test_one_bad_line_keeps_all(self):
         self.date = "20261215"
@@ -676,7 +688,22 @@ class SeoulFileTest(unittest.TestCase):
 class DataTest(unittest.TestCase):
     def test_published_manifest(self):
         self.assertEqual(pack.check(REPO), [])
-        self.assertEqual(len(list((REPO / "trains").glob("*.tsv.gz"))), 37)
+        self.assertEqual(len(list((REPO / "trains").glob("*.tsv.gz"))), 38)
+
+    def test_korail_board_ignores_temporary_tables_and_other_posts(self):
+        titles = ["동해선 전동열차 시간표", "임시 전동열차 시각표", "KTX 시간표"]
+        posts = [{"bdTitle": t, "fileId": ["a.xlsx"]} for t in titles]
+        body = json.dumps({"boardList": posts}).encode()
+        self.assertEqual(korail.posts(body, "전동열차"), [[titles[0], "a.xlsx"]])
+        with self.assertRaises(ValueError):
+            korail.posts(b'{"boardList": []}', "전동열차")
+
+    def test_yangsan_trains_starting_on_the_way(self):
+        boards = [("양산시청", [100, 107]), ("내송", [101, 107, 114])]
+        trains = yangsan.join(boards)
+        starts = sorted(t[0] for t in trains if len(t) == 1)
+        self.assertEqual(starts, [("내송", 101)])
+        self.assertEqual(len(trains), 3)
 
     def test_every_table_reads(self):
         for p in (REPO / "trains").glob("*.tsv.gz"):
@@ -794,9 +821,8 @@ class LocalSources(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
             root.mkdir()
-            shutil.copytree(REPO / "trains", root / "trains")
-            for name in ("express.gz", "manifest.tsv"):
-                shutil.copyfile(REPO / name, root / name)
+            copy_pack(root)
+            manifest = (root / "manifest.tsv").read_bytes()
             state = root / "state.json"
             watch.save_state(state, {"S9": dict(watch.load_state(watch.STATE)["S9"])})
             nine = self.saved / "nine22"
@@ -812,7 +838,8 @@ class LocalSources(unittest.TestCase):
             ):
                 code = watch.run(["S9"], True, None, TODAY, state)
             self.assertEqual(code, 0)
-            for name in ("trains/S9.tsv.gz", "express.gz", "manifest.tsv"):
+            self.assertEqual((root / "manifest.tsv").read_bytes(), manifest)
+            for name in ("trains/S9.tsv.gz", "express.gz"):
                 self.assertEqual(
                     (root / name).read_bytes(), (REPO / name).read_bytes(), name
                 )

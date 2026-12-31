@@ -4,6 +4,9 @@ Source: source/seoulmetro.csv, 서울교통공사_서울 도시철도 열차운�
 (https://www.data.go.kr/data/15098251/fileData.do, CP949, one row per train and station).
 4호선: source/line4.xlsx instead, the table attached to the operator's notice of 2026-11-27, in force
 from 2026-12-07 (http://www.seoulmetro.co.kr/kr/board.do?menuIdx=546&bbsIdx=2222082).
+5호선 weekday: the trains of source/line5.xlsx, attached to the notice of 2026-12-30 and in force from
+2026-12-31 (http://www.seoulmetro.co.kr/kr/board.do?menuIdx=546&bbsIdx=2222233), replace the trains
+with the same number. 9599 is only in the csv and stays.
 One sheet per day type and direction, one column per train. A passed station has equal arrival and departure.
 Output: trains/<LINEKEY>.tsv.gz in the format of timetable.py.
 
@@ -11,8 +14,8 @@ Output: trains/<LINEKEY>.tsv.gz in the format of timetable.py.
     python tools/seoulmetro.py S1            # check only
     python tools/seoulmetro.py S1 --write    # then run express.py and pack.py
 
-A station an express train passes has the arrival 00:00:00, or no arrival although the
-train does not start there. Those rows are left out. 00:00:00 is never midnight here: the
+A station an express train passes has the arrival 00:00:00, no arrival although the train
+does not start there, or no departure although it does not end there. Those rows are left out. 00:00:00 is never midnight here: the
 file writes hours past midnight as 24 and 25. Local trains listed with two stations that are
 not next to each other (5호선 둔촌동 → 상일동) are left out too: no map shows them to riders.
 """
@@ -38,6 +41,15 @@ DETAIL = "https://www.data.go.kr/tcs/dss/selectFileDataDownload.do"
 DOWNLOAD = "https://www.data.go.kr/cmm/cmm/fileDownload.do"
 SRC = timetable.ROOT / "source" / "seoulmetro.csv"
 LINE4 = timetable.ROOT / "source" / "line4.xlsx"
+LINE5 = timetable.ROOT / "source" / "line5.xlsx"
+SHEETS = {
+    "S4": {
+        f"4호선 {d} {w}": m
+        for d, m in (("평일", 1), ("휴일", 6))
+        for w in ("상행", "하행")
+    },
+    "S5": {f"5호선 평일 {w}": 1 for w in ("상행", "하행")},
+}
 SHEET_NAMES = {"별가람": "별내별가람"}
 DAYS = {"DAY": 1, "SAT": 2, "END": 4}
 LINES = {f"S{n}": str(n) for n in range(1, 9)}
@@ -130,6 +142,8 @@ def read(path: Path, key: str) -> list[Train]:
                     continue
                 if dep is None:
                     raise ValueError(f"{where}: no time at {name}")
+            if express == "1" and dep is None and name != dest:
+                continue
             stops.append((name, arr, dep))
         stops.sort(key=lambda s: s[2] if s[2] is not None else s[1] or 0)
         times = [t for _, a, d in stops for t in (a, d) if t is not None]
@@ -159,6 +173,11 @@ def clock(value: Any) -> int | None:
     """Seconds of a sheet cell; hours past midnight come as 0 or 1, or as a day and more."""
     if value is None or value == "":
         return None
+    if isinstance(value, str):
+        h, m, s = (int(x) for x in value.split(":"))
+        if h > 26 or m > 59 or s > 59:
+            raise ValueError(f"unexpected time {value}")
+        return (h * 3600 + m * 60 + s) % 86400
     if isinstance(value, dt.timedelta):
         return int(value.total_seconds()) % 86400
     if isinstance(value, (dt.time, dt.datetime)):
@@ -166,16 +185,14 @@ def clock(value: Any) -> int | None:
     raise ValueError(f"unexpected time {value!r}")
 
 
-def read_line4(path: Path) -> list[Train]:
-    """4호선 trains of the operator's sheets. A station with no dwell is passed."""
+def read_sheets(path: Path, key: str) -> list[Train]:
+    """Trains of the operator's sheets of one line. A station with no dwell is passed."""
     from openpyxl import load_workbook
 
     timetable.STATIONS.update(network_stations())
     out: list[Train] = []
     book = load_workbook(path, data_only=True)
-    if [s.title for s in book.worksheets] != [
-        f"4호선 {d} {w}" for d in ("평일", "휴일") for w in ("상행", "하행")
-    ]:
+    if [s.title for s in book.worksheets] != list(SHEETS[key]):
         raise ValueError(f"unexpected sheets {book.sheetnames}")
     for sheet in book.worksheets:
         rows = list(sheet.iter_rows(values_only=True))
@@ -185,17 +202,17 @@ def read_line4(path: Path) -> list[Train]:
             if rows[0][col] is None:
                 continue
             where = f"{sheet.title} {rows[0][col]}"
-            first, dest = (norm(str(rows[i][col]), "S4") for i in (1, 2))
+            first, dest = (norm(str(rows[i][col]), key) for i in (1, 2))
             times: dict[str, dict[str, int]] = {}
             name, late, previous = "", 0, -1
             for r in rows[4:]:
                 name = (
-                    norm(SHEET_NAMES.get(str(r[0]), str(r[0])), "S4") if r[0] else name
+                    norm(SHEET_NAMES.get(str(r[0]), str(r[0])), key) if r[0] else name
                 )
                 at = clock(r[col])
                 if at is None:
                     continue
-                if not known(name, "S4") or r[1] not in ("도착", "출발"):
+                if not known(name, key) or r[1] not in ("도착", "출발"):
                     raise ValueError(f"{where}: unexpected row {name} {r[1]}")
                 late = 86400 if late or at < 3 * 3600 else 0
                 if at + late < previous:
@@ -215,7 +232,7 @@ def read_line4(path: Path) -> list[Train]:
             out.append(
                 Train(
                     str(rows[0][col]),
-                    1 if "평일" in sheet.title else 6,
+                    SHEETS[key][sheet.title],
                     int(passed),
                     dest,
                     stops,
@@ -225,7 +242,14 @@ def read_line4(path: Path) -> list[Train]:
 
 
 def trains_of(key: str) -> list[Train]:
-    return read_line4(LINE4) if key == "S4" else read(SRC, key)
+    if key == "S4":
+        return read_sheets(LINE4, key)
+    trains = read(SRC, key)
+    if key == "S5":
+        newer = read_sheets(LINE5, key)
+        numbers = {t.number for t in newer}
+        trains = [t for t in trains if t.mask != 1 or t.number not in numbers] + newer
+    return trains
 
 
 def joined(values: list[int | None]) -> str:

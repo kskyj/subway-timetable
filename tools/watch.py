@@ -49,11 +49,13 @@ import arex
 import bglrt
 import express
 import fetch_boards
+import korail
 import metro9
 import pack
 import seoulmetro
 import sillim
 import station_boards
+import yangsan
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / "state" / "watch.json"
@@ -73,7 +75,7 @@ REFRESH_ERRORS = (
 KRIC_URL = "https://data.kric.go.kr/rips/M_01_01/detail.do?id=900"
 # Tables taken from a later notice of the operator than the 1~8호선 file. The file
 # replaces them once it takes effect on that date or after.
-NEWER = {"S4": "20261207"}
+NEWER = {"S4": "20261207", "S5": "20261231"}
 DAYS = {1: "평일", 2: "토요일", 4: "일·공휴일"}
 
 TITLE_FAILED = "시간표 자동 갱신 실패"
@@ -102,7 +104,7 @@ class Held(Exception):
 class Watch:
     name: str  # state key
     keys: tuple[str, ...]  # timetable files this page stands for
-    kind: str  # watched page: allnosun | arex | sillim | metro9 | seoulmetro | kric
+    kind: str  # watched page: allnosun | arex | sillim | metro9 | seoulmetro | kric | korail | yangsan
     page: str  # allnosun "line/station id", else the code of a station or file
     auto: bool  # refresh automatically on a change
     label: str
@@ -143,7 +145,6 @@ WATCHES: tuple[Watch, ...] = (
     allnosun("B2", "busanline2/MTRBS2222", "부산 2호선 동의대", True),
     allnosun("B3", "busanline3/MTRBS3309", "부산 3호선 미남", True),
     allnosun("B4", "busanline4/MTRBS4408", "부산 4호선 금사", True),
-    allnosun("B동해선", "donghae/MTRKRK6K121", "동해선 송정", True),
     allnosun("D대경선", "daegyeong/MTRKRK7014", "대경선 왜관", True),
     allnosun("J1", "daejeonline1/MTRDJ10012", "대전 1호선 정부청사", True),
     # Operator station tables.
@@ -173,6 +174,20 @@ WATCHES: tuple[Watch, ...] = (
     ),
     # Operator PDF in a notice attachment, not collected automatically.
     allnosun("S신분당선", "shinbundang/MTRDXD14312", "신분당선 정자", False),
+    # Operator xlsx of the 열차시간표 board (korail.py), downloaded by hand. The board also
+    # announces new tables of the other 코레일 lines, before their station boards change.
+    Watch(
+        "KORAIL",
+        ("B동해선",),
+        "korail",
+        "전동열차",
+        False,
+        "코레일 전동열차 시각표 게시판",
+    ),
+    # Operator station tables (yangsan.py), collected by hand.
+    Watch(
+        "B양산선", ("B양산선",), "yangsan", "104-down", False, "양산선 양산시청(운영사)"
+    ),
     # KRIC file downloaded by hand; the boards only signal a possible change.
     allnosun("S경강선", "gyeonggang/MTRKRK5k415", "경강선 곤지암", False),
     allnosun("S우이신설선", "uisinseol/MTRUIUIS116", "우이신설선 삼양사거리", False),
@@ -199,6 +214,11 @@ def page_url(w: Watch) -> str:
         return metro9.URL
     if w.kind == "seoulmetro":
         return seoulmetro.PAGE
+    if w.kind == "korail":
+        return korail.BOARD
+    if w.kind == "yangsan":
+        station, direction = w.page.split("-")
+        return yangsan.URL.format(station, direction)
     return KRIC_URL
 
 
@@ -294,6 +314,11 @@ def content(w: Watch, body: bytes) -> str:
         if w.kind == "seoulmetro":
             date, detail = seoulmetro.edition(body.decode("utf-8"))
             return dumps({"effective": date, "file": detail})
+        if w.kind == "korail":
+            return dumps(korail.posts(body, w.page))
+        if w.kind == "yangsan":
+            station, direction = w.page.split("-")
+            return dumps(yangsan.board(body, int(station), direction))
         return kric_content(body)
     except Structure:
         raise

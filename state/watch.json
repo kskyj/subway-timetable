@@ -15,13 +15,13 @@
   "fails": 0,
   "hash": "f66b24e7dbe12caed3bde618e6c26f1af2a29ee21673ca98fab2815a41aded84"
  },
- "B동해선": {
-  "fails": 0,
-  "hash": "3fed7d74a7b8d48eb59b62dc097c4276065b0a692b68c438fd45631c2f54ebee"
- },
  "B부산김해": {
   "fails": 0,
   "hash": "0a6c370143e4eb4881bf7018bcbb7d84281a8bdc0ef9e1100a1db49a5d903f8e"
+ },
+ "B양산선": {
+  "fails": 0,
+  "hash": "740601ab96bb9cd70a302b2037fabbc85fb0452f71c461fd9ad5fdfcd432a6f7"
  },
  "D1": {
   "fails": 0,
@@ -47,6 +47,10 @@
   "fails": 0,
   "hash": "626631c3276dcbf380163e91563f2237f8b9a35bbac0fe6056ba60bdaa646bfa"
  },
+ "KORAIL": {
+  "fails": 0,
+  "hash": "8ed77aa9105296b68effbdacbd83bf08b11687a20cd239e8520a9e75579c8608"
+ },
  "KRIC": {
   "fails": 0,
   "hash": "b3ee7bc2bf9a5e2331c729702fe05707098cd746d7344692c44655e8d1911714"
@@ -58,7 +62,7 @@
  },
  "SEOUL": {
   "effective": "20260901",
-  "fails": 1,
+  "fails": 0,
   "hash": "6adc507837d325bc5a8d686da64c0a68e8056791918cdd1728efc574c4aa38ba"
  },
  "SGTX-A": {
